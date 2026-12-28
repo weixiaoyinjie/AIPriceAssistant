@@ -1,4 +1,4 @@
-name: Build APK V2.3 AndroidX FIX
+name: Build APK V2.4
 
 on:
   workflow_dispatch:
@@ -11,62 +11,38 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Setup Java
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Extract V2.3
+      - name: Extract V2.4
         run: |
-          test -f AIPriceAssistant-v2.3-source.zip
-          mkdir -p extracted_source
-          unzip -o AIPriceAssistant-v2.3-source.zip -d extracted_source
+          unzip -o AIPriceAssistant-v2.4-source.zip -d extracted_source
+          grep -F "versionName '2.4'" extracted_source/app/build.gradle
 
-      - name: Fix AndroidX
+      - name: Install SDK
         run: |
-          cd extracted_source
-          touch gradle.properties
-          sed -i '/^android\.useAndroidX=/d' gradle.properties
-          printf '\nandroid.useAndroidX=true\n' >> gradle.properties
-          cat gradle.properties
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Verify Source
-        run: |
-          cd extracted_source
-          grep -F "versionName '2.3'" app/build.gradle
-          grep -F "com.google.mlkit:text-recognition" app/build.gradle
-
-      - name: Install Android SDK
-        run: |
-          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          yes | "$SDKMANAGER" --licenses || true
-          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
       - name: Build APK
         run: |
           cd extracted_source
-          gradle clean assembleDebug \
-            -Pandroid.useAndroidX=true \
-            --no-daemon \
-            --console=plain
+          gradle assembleDebug -Pandroid.useAndroidX=true --no-daemon --console=plain
 
       - name: Verify APK
         run: |
           APK=extracted_source/app/build/outputs/apk/debug/app-debug.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee apk-info.txt
-          grep -F "versionName='2.3'" apk-info.txt
-          cp "$APK" AIPriceAssistant-v2.3-OCR.apk
-          ls -lh AIPriceAssistant-v2.3-OCR.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" > apk-info.txt
+          grep -F "versionName='2.4'" apk-info.txt
+          cp "$APK" AIPriceAssistant-v2.4.apk
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
-          name: AIPriceAssistant-v2.3-OCR
-          path: AIPriceAssistant-v2.3-OCR.apk
+          name: AIPriceAssistant-v2.4
+          path: AIPriceAssistant-v2.4.apk
           if-no-files-found: error
