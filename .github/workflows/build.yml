@@ -1,4 +1,4 @@
-name: Build APK V2.3
+name: Build APK V2.3 OCR
 
 on:
   workflow_dispatch:
@@ -9,8 +9,7 @@ jobs:
     runs-on: ubuntu-24.04
 
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -18,30 +17,20 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Extract Source ZIP
-        shell: bash
+      - name: Extract V2.3 Only
         run: |
-          ZIP=$(find . -type f -name "AIPriceAssistant-v2.3-source.zip" -print -quit)
-          if [ -z "$ZIP" ]; then
-            echo "V2.3 source ZIP not found"
-            exit 1
-          fi
+          test -f AIPriceAssistant-v2.3-source.zip
           mkdir -p extracted_source
-          unzip -o "$ZIP" -d extracted_source
+          unzip -o AIPriceAssistant-v2.3-source.zip -d extracted_source
 
-      - name: Find Android Project
-        shell: bash
+      - name: Verify Version and OCR
         run: |
-          PROJECT=$(find extracted_source -type f \( -name "settings.gradle" -o -name "settings.gradle.kts" \) -print -quit)
-          if [ -z "$PROJECT" ]; then
-            echo "Gradle project not found"
-            exit 1
-          fi
-          PROJECT_DIR=$(dirname "$PROJECT")
-          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          cd extracted_source
+          grep -F "versionName '2.3'" app/build.gradle
+          grep -F "com.google.mlkit:text-recognition" app/build.gradle
+          echo "V2.3 OCR source verified"
 
       - name: Install Android SDK
-        shell: bash
         run: |
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKMANAGER" --licenses || true
@@ -53,14 +42,21 @@ jobs:
           gradle-version: '8.9'
 
       - name: Build APK
-        shell: bash
         run: |
-          cd "$PROJECT_DIR"
-          gradle assembleDebug --no-daemon --console=plain
+          cd extracted_source
+          gradle clean assembleDebug --no-daemon --console=plain
+
+      - name: Verify APK
+        run: |
+          APK=extracted_source/app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee apk-info.txt
+          grep -F "versionName='2.3'" apk-info.txt
+          cp "$APK" AIPriceAssistant-v2.3-OCR.apk
+          ls -lh AIPriceAssistant-v2.3-OCR.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: AIPriceAssistant-v2.3
-          path: '**/build/outputs/apk/debug/*.apk'
+          name: AIPriceAssistant-v2.3-OCR
+          path: AIPriceAssistant-v2.3-OCR.apk
           if-no-files-found: error
