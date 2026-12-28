@@ -1,4 +1,4 @@
-name: Build APK V2.2
+name: Build APK V2.2.1
 
 on:
   workflow_dispatch:
@@ -21,9 +21,9 @@ jobs:
       - name: Extract Source ZIP
         shell: bash
         run: |
-          ZIP=$(find . -type f -name "AIPriceAssistant-v2.2-source.zip" -print -quit)
+          ZIP=$(find . -type f -name "AIPriceAssistant-v2.2.1-source.zip" -print -quit)
           if [ -z "$ZIP" ]; then
-            echo "V2.2 source ZIP not found"
+            echo "V2.2.1 source ZIP not found"
             exit 1
           fi
           mkdir -p extracted_source
@@ -56,11 +56,11 @@ jobs:
         shell: bash
         run: |
           cd "$PROJECT_DIR"
-          gradle assembleDebug --no-daemon --stacktrace
+          gradle assembleDebug --no-daemon --console=plain
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: AIPriceAssistant-v2.2
+          name: AIPriceAssistant-v2.2.1
           path: '**/build/outputs/apk/debug/*.apk'
           if-no-files-found: error
