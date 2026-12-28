@@ -1,4 +1,4 @@
-name: Build APK V2.3 OCR
+name: Build APK V2.3 AndroidX FIX
 
 on:
   workflow_dispatch:
@@ -17,18 +17,25 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Extract V2.3 Only
+      - name: Extract V2.3
         run: |
           test -f AIPriceAssistant-v2.3-source.zip
           mkdir -p extracted_source
           unzip -o AIPriceAssistant-v2.3-source.zip -d extracted_source
 
-      - name: Verify Version and OCR
+      - name: Fix AndroidX
+        run: |
+          cd extracted_source
+          touch gradle.properties
+          sed -i '/^android\.useAndroidX=/d' gradle.properties
+          printf '\nandroid.useAndroidX=true\n' >> gradle.properties
+          cat gradle.properties
+
+      - name: Verify Source
         run: |
           cd extracted_source
           grep -F "versionName '2.3'" app/build.gradle
           grep -F "com.google.mlkit:text-recognition" app/build.gradle
-          echo "V2.3 OCR source verified"
 
       - name: Install Android SDK
         run: |
@@ -44,7 +51,10 @@ jobs:
       - name: Build APK
         run: |
           cd extracted_source
-          gradle clean assembleDebug --no-daemon --console=plain
+          gradle clean assembleDebug \
+            -Pandroid.useAndroidX=true \
+            --no-daemon \
+            --console=plain
 
       - name: Verify APK
         run: |
